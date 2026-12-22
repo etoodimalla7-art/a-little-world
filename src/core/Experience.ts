@@ -145,6 +145,7 @@ export class Experience {
 
     this.handleResize();
     this.lastTimestamp = performance.now();
+    this.audio.tryAutoplay();
     this.scheduleNextFrame();
   }
 

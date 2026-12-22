@@ -66,8 +66,8 @@ export const experienceConfig: ExperienceConfig = {
   // Pour ajouter votre musique plus tard :
   // 1. Placez votre fichier (MP3/OGG/M4A) dans /public/audio/
   // 2. Remplacez `null` ci-dessous par '/audio/nom-du-fichier.mp3'
-  audioUrl: null,
-  audioDefaultVolume: 0.45,
+  audioUrl: '/assets/aistudio/Billy_Raffoul_-_Acoustic__Official_Video__-_BillyRaffoulVEVO_4014c047.mp3',
+  audioDefaultVolume: 0.55,
 
   backgroundColor: '#020206',
 

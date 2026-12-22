@@ -90,9 +90,9 @@ export default function App() {
         <NarrativeOverlay phase={phase} onReplay={handleReplay} />
       )}
 
-      {/* Contrôle audio affiché uniquement si une piste locale est configurée */}
+      {/* Contrôle audio discret affiché dès l'ouverture */}
       <AudioToggle
-        visible={audioConfigured && phase !== 'IDLE'}
+        visible={audioConfigured}
         muted={muted}
         onToggle={handleToggleMute}
       />
