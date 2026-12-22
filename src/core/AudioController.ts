@@ -1,12 +1,17 @@
 /**
- * Contrôleur audio optionnel et discret.
- * Totalement inactif tant que `experienceConfig.audioUrl` vaut `null`.
+ * Contrôleur audio singleton-safe en boucle.
+ * Empêche toute double lecture (notamment sous React StrictMode / rechargements)
+ * en gardant une garde `disposed` et une référence unique de l'élément audio actif.
  */
+let activeGlobalAudio: HTMLAudioElement | null = null;
+
 export class AudioController {
   private audio: HTMLAudioElement | null = null;
-  private url: string | null;
-  private targetVolume: number;
+  private readonly url: string | null;
+  private readonly targetVolume: number;
   private muted = false;
+  private disposed = false;
+  private playPending = false;
   private fadeFrame: number | null = null;
   private unlockBound: (() => void) | null = null;
 
@@ -24,56 +29,92 @@ export class AudioController {
   }
 
   private ensureElement(): HTMLAudioElement | null {
-    if (!this.url) return null;
+    if (this.disposed || !this.url) return null;
+
     if (!this.audio) {
-      this.audio = new Audio(this.url);
-      this.audio.loop = true;
-      this.audio.preload = 'auto';
-      this.audio.volume = 0;
-      this.audio.setAttribute('playsinline', '');
+      // Garantit qu'aucun autre flux audio résiduel ne joue en parallèle
+      if (activeGlobalAudio && activeGlobalAudio !== this.audio) {
+        try {
+          activeGlobalAudio.pause();
+          activeGlobalAudio.src = '';
+        } catch {
+          // ignore
+        }
+        activeGlobalAudio = null;
+      }
+
+      const el = new Audio(this.url);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      el.muted = this.muted;
+      el.setAttribute('playsinline', '');
+      this.audio = el;
+      activeGlobalAudio = el;
     }
+
     return this.audio;
   }
 
   /**
-   * Tente de démarrer la lecture en boucle dès l'ouverture du lien.
-   * Si le navigateur bloque l'autoplay, la lecture démarre automatiquement
-   * au tout premier toucher / clic de l'utilisateur.
+   * Tente la lecture en boucle dès l'ouverture du lien.
+   * Si le navigateur bloque l'autoplay, la lecture démarre au tout premier geste.
    */
   tryAutoplay(): void {
+    if (this.disposed || !this.url) return;
     const el = this.ensureElement();
-    if (!el) return;
+    if (!el || !el.paused || this.playPending) return;
 
-    if (!el.paused) return;
-
+    this.playPending = true;
     el.play()
       .then(() => {
+        this.playPending = false;
+        if (this.disposed || this.audio !== el) {
+          el.pause();
+          el.src = '';
+          return;
+        }
         this.detachUnlockListeners();
-        this.fadeTo(this.muted ? 0 : this.targetVolume, 1200);
+        this.fadeTo(this.muted ? 0 : this.targetVolume, 1000);
       })
       .catch(() => {
+        this.playPending = false;
+        if (this.disposed || this.audio !== el) return;
         this.attachUnlockListeners();
       });
   }
 
   unlockAndPlay(): void {
+    if (this.disposed || !this.url) return;
     const el = this.ensureElement();
     if (!el) return;
 
     if (!el.paused) {
       this.detachUnlockListeners();
+      el.muted = this.muted;
       if (!this.muted && el.volume < this.targetVolume * 0.9) {
-        this.fadeTo(this.targetVolume, 800);
+        this.fadeTo(this.targetVolume, 650);
       }
       return;
     }
 
+    if (this.playPending) return;
+    this.playPending = true;
+    el.muted = this.muted;
     el.play()
       .then(() => {
+        this.playPending = false;
+        if (this.disposed || this.audio !== el) {
+          el.pause();
+          el.src = '';
+          return;
+        }
         this.detachUnlockListeners();
-        this.fadeTo(this.muted ? 0 : this.targetVolume, 950);
+        this.fadeTo(this.muted ? 0 : this.targetVolume, 800);
       })
       .catch(() => {
+        this.playPending = false;
+        if (this.disposed || this.audio !== el) return;
         this.attachUnlockListeners();
       });
   }
@@ -81,19 +122,24 @@ export class AudioController {
   toggleMute(): boolean {
     this.muted = !this.muted;
     const el = this.ensureElement();
-    if (el) {
-      if (!this.muted && el.paused) {
-        this.unlockAndPlay();
-      } else {
-        this.fadeTo(this.muted ? 0 : this.targetVolume, 400);
-      }
+    if (!el) return this.muted;
+
+    el.muted = this.muted;
+    if (!this.muted && el.paused) {
+      this.unlockAndPlay();
+    } else {
+      this.fadeTo(this.muted ? 0 : this.targetVolume, 320);
     }
     return this.muted;
   }
 
   private attachUnlockListeners(): void {
-    if (this.unlockBound) return;
+    if (this.disposed || this.unlockBound) return;
     this.unlockBound = () => {
+      if (this.disposed) {
+        this.detachUnlockListeners();
+        return;
+      }
       this.unlockAndPlay();
     };
     window.addEventListener('pointerdown', this.unlockBound, { passive: true });
@@ -109,19 +155,29 @@ export class AudioController {
     this.unlockBound = null;
   }
 
-  private fadeTo(target: number, durationMs: number): void {
-    if (!this.audio) return;
+  private cancelFade(): void {
     if (this.fadeFrame !== null) {
       cancelAnimationFrame(this.fadeFrame);
       this.fadeFrame = null;
     }
-    const startVol = this.audio.volume;
+  }
+
+  private fadeTo(target: number, durationMs: number): void {
+    if (this.disposed || !this.audio) return;
+    this.cancelFade();
+    const el = this.audio;
+    const startVol = el.volume;
     const startTime = performance.now();
+    const clampedTarget = Math.min(1, Math.max(0, target));
+
     const step = (now: number) => {
-      if (!this.audio) return;
+      if (this.disposed || this.audio !== el) {
+        this.fadeFrame = null;
+        return;
+      }
       const t = Math.min(1, (now - startTime) / durationMs);
       const eased = t * t * (3 - 2 * t);
-      this.audio.volume = startVol + (target - startVol) * eased;
+      el.volume = Math.min(1, Math.max(0, startVol + (clampedTarget - startVol) * eased));
       if (t < 1) {
         this.fadeFrame = requestAnimationFrame(step);
       } else {
@@ -132,15 +188,24 @@ export class AudioController {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.playPending = false;
     this.detachUnlockListeners();
-    if (this.fadeFrame !== null) {
-      cancelAnimationFrame(this.fadeFrame);
-      this.fadeFrame = null;
-    }
-    if (this.audio) {
-      this.audio.pause();
-      this.audio.src = '';
-      this.audio = null;
+    this.cancelFade();
+
+    const el = this.audio;
+    this.audio = null;
+    if (el) {
+      try {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+      } catch {
+        // ignore
+      }
+      if (activeGlobalAudio === el) {
+        activeGlobalAudio = null;
+      }
     }
   }
 }
