@@ -1,0 +1,22 @@
+{
+  "name": "Une Lumière Dans La Nuit — Expérience 3D Romantique",
+  "short_name": "Une Lumière",
+  "description": "Une expérience 3D interactive et poétique : des feux d’artifice deviennent une rose lumineuse puis un cœur battant.",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020206",
+  "theme_color": "#020206",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
