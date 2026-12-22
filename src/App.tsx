@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { experienceConfig, type ExperiencePhase } from './config/experience.config';
+import { experienceConfig } from './config/experience.config';
 import { Experience } from './core/Experience';
+import type { StateSnapshot } from './core/StateMachine';
 import { IntroOverlay } from './ui/IntroOverlay';
 import { NarrativeOverlay } from './ui/NarrativeOverlay';
 import { AudioToggle } from './ui/AudioToggle';
+
+const INITIAL_STATE: StateSnapshot = {
+  phase: 'IDLE',
+  messageComplete: false,
+  canAdvance: false,
+};
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const experienceRef = useRef<Experience | null>(null);
 
-  const [phase, setPhase] = useState<ExperiencePhase>('IDLE');
+  const [state, setState] = useState<StateSnapshot>(INITIAL_STATE);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -21,8 +28,8 @@ export default function App() {
     let instance: Experience | null = null;
     try {
       instance = new Experience(container, {
-        onPhaseChange: (next) => {
-          setPhase(next);
+        onStateChange: (next) => {
+          setState(next);
         },
         onFirstInteract: () => {
           setHasInteracted(true);
@@ -48,6 +55,14 @@ export default function App() {
     experienceRef.current?.start();
   }, []);
 
+  const handleContinue = useCallback(() => {
+    experienceRef.current?.advance();
+  }, []);
+
+  const handleMessageComplete = useCallback(() => {
+    experienceRef.current?.markMessageComplete();
+  }, []);
+
   const handleReplay = useCallback(() => {
     experienceRef.current?.replay();
   }, []);
@@ -60,7 +75,10 @@ export default function App() {
   const showExploreHint =
     !webglError &&
     !hasInteracted &&
-    (phase === 'ROSE' || phase === 'HEART');
+    (state.phase === 'ROSE' ||
+      state.phase === 'ROLLERCOASTER' ||
+      state.phase === 'FERRIS_WHEEL' ||
+      state.phase === 'HEART');
 
   const audioConfigured = Boolean(experienceConfig.audioUrl);
 
@@ -70,24 +88,31 @@ export default function App() {
       <div
         ref={mountRef}
         className="fixed inset-0 h-full w-full"
-        aria-label="Expérience 3D interactive : feux d'artifice, rose lumineuse et cœur de particules"
+        aria-label="Expérience 3D interactive : Our Little Universe"
       />
 
       {/* Invitation minimale d'ouverture */}
       {!webglError && (
-        <IntroOverlay visible={phase === 'IDLE'} onStart={handleStart} />
+        <IntroOverlay visible={state.phase === 'IDLE'} onStart={handleStart} />
       )}
 
-      {/* Indication éphémère discrète en haut pour découvrir la rotation 3D sans gêner les textes */}
+      {/* Indication éphémère discrète en haut pour découvrir la rotation 3D */}
       {showExploreHint && (
         <p className="pointer-events-none fixed top-[max(1.25rem,env(safe-area-inset-top))] inset-x-0 z-10 text-center text-[0.65rem] uppercase tracking-[0.3em] text-[#f7efe6]/45 text-shadow-night transition-opacity duration-1000">
           {experienceConfig.copy.exploreHint}
         </p>
       )}
 
-      {/* Narration émotionnelle dynamique synchronisée sur les 7 moments */}
-      {!webglError && phase !== 'IDLE' && (
-        <NarrativeOverlay phase={phase} onReplay={handleReplay} />
+      {/* Narration émotionnelle à navigation manuelle sur les 15 scènes */}
+      {!webglError && state.phase !== 'IDLE' && (
+        <NarrativeOverlay
+          phase={state.phase}
+          canAdvance={state.canAdvance}
+          messageComplete={state.messageComplete}
+          onMessageComplete={handleMessageComplete}
+          onContinue={handleContinue}
+          onReplay={handleReplay}
+        />
       )}
 
       {/* Contrôle audio discret affiché dès l'ouverture */}

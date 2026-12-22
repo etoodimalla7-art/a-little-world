@@ -1,12 +1,22 @@
-# Expérience 3D Immersive — Une création interactive et émotionnelle
+# OUR LITTLE UNIVERSE — Une histoire d'amour racontée en 3D
 
-Expérience web romantique et artistique en **Three.js + WebGL + shaders GLSL** sur mesure. Des milliers de particules lumineuses évoluent dans un espace tridimensionnel sombre et enchaînent sans coupure cinq séquences poétiques :
+Expérience web interactive, cinématographique et émotionnelle propulsée par **Three.js, WebGL et shaders GLSL** sur mesure. Un même moteur central de particules orchestre **15 scènes continues** à navigation strictement manuelle (bouton discret **« Continuer »** affiché uniquement après la révélation complète du message) :
 
-1. **Apparition dans l'obscurité** — Espace nocturne profond (`#020206`) et poussière d'étoiles en parallaxe.
-2. **Feux d'artifice 3D** — Fusées physiques à différentes profondeurs (sphérique, saule pleureur, comète, éventail asymétrique, micro-éclatements) dont aucune particule ne disparaît.
-3. **Rose 3D sculpturale** — Les braises convergent en spirales organiques pour former une véritable rose 3D (cœur en spirale d'or, 6 couronnes de pétales courbés, sépales, tige arquée, feuilles nervurées).
-4. **Cœur de particules 3D** — La rose se dissout en nuage lumineux pour reconstruire un grand cœur volumétrique **exclusivement composé de particules**, traversé par un battement organique et des ondes de lumière.
-5. **Message final** — Révélation typographique progressive sous le cœur battant, suivie d'un discret lien **Revoir**.
+1. **Introduction** — Particules lumineuses dans un ciel nocturne profond (`#020206`).
+2. **Feux d’artifice 3D** — Salves physiques en boucle douce à différentes profondeurs dont toutes les braises sont réutilisées.
+3. **Rose 3D sculpturale** — Pétales courbés superposés, cœur en spirale, sépales, tige et feuilles.
+4. **Montagnes russes 3D** — Doubles rails tubulaires, traverses, piliers porteurs et wagon lumineux animé.
+5. **Grande roue 3D** — Structure circulaire en rotation GPU à l’intérieur de supports fixes en A, 14 cabines dont 2 mises en lumière.
+6. **Constellation** — Deux étoiles lointaines reliées par un arc lumineux traversé d’impulsions.
+7. **Promenade à deux** — Deux silhouettes 3D côte à côte se tenant la main sur une allée étoilée.
+8. **Dîner à deux** — Table nappée, chaises courbées, verres à pied, assiettes et bougie centrale scintillante.
+9. **Cinéma** — Projecteur rétro, double bobine, faisceau volumétrique, écran incurvé et fauteuils en silhouette.
+10. **Deux mains qui se rejoignent** — Géométries anatomiques glissant l’une vers l’autre jusqu’au contact lumineux.
+11. **Papillon lumineux** — Ailes nervurées battant symétriquement sur GPU avec traînée scintillante.
+12. **Symbole infini** — Lemniscate 3D tressée parcourue d’ondes lumineuses continues.
+13. **Avion 3D** — Fuselage, ailes en flèche, winglets, réacteurs, feux de navigation et trajectoire courbe reliant deux points.
+14. **Billet d’attraction 3D** — Encoches perforées, cadre doré et typographie gravée lisible : *ADMIT TWO — OUR NEXT ADVENTURE*.
+15. **Cœur de particules 3D & message final** — Volume exclusivement composé de particules traversées par un battement organique, message final progressif et discret lien **Revoir l’histoire**.
 
 ## Lancer en local
 
@@ -15,9 +25,7 @@ npm install
 npm run dev
 ```
 
-Le serveur démarre sur `http://localhost:3000`.
-
-## Compiler et vérifier
+## Compiler et déployer
 
 ```bash
 npm run lint
@@ -25,38 +33,11 @@ npm run build
 npm start
 ```
 
-La compilation génère le dossier statique `dist/`, compatible avec tout hébergement statique (Render Static Sites, Vercel, Netlify, Cloudflare Pages).
+Compatible avec tout hébergement statique (`dist/`) ou Node.js (`server.js`).
 
-## Personnaliser la narration, les textes, timings et couleurs
+## Personnalisation
 
-- Tous les **messages émotionnels des 7 moments** (délais d'apparition, disparition, style et positionnement) sont centralisés dans `src/config/narrative.config.ts`.
-- Les durées globales (~34 secondes au total), la palette et le crochet audio optionnel sont dans `src/config/experience.config.ts`.
-
-## Ajouter votre musique ultérieurement
-
-Aucune musique commerciale n'est intégrée automatiquement :
-
-1. Déposez votre fichier audio (ex. `musique.mp3`) dans `/public/audio/musique.mp3`.
-2. Ouvrez `src/config/experience.config.ts`.
-3. Remplacez `audioUrl: null` par `audioUrl: '/audio/musique.mp3'`.
-
-Un bouton discret de sourdine apparaît alors automatiquement dans le coin supérieur droit.
-
-## Architecture modulaire
-
-- `src/config/narrative.config.ts` — Narration dynamique des 7 moments (textes, timings, styles, positions)
-- `src/config/experience.config.ts` — Durées globales, palette, crochet audio optionnel
-- `src/config/quality.config.ts` — Profils adaptatifs (`high`, `medium`, `low`, détection WebGL logiciel)
-- `src/core/StateMachine.ts` — Machine à états de la narration continue
-- `src/core/CameraController.ts` — Caméra cinématique amortie (mobile portrait & desktop)
-- `src/core/AudioController.ts` — Gestion audio optionnelle avec fondu doux
-- `src/core/Experience.ts` — Orchestrateur principal Three.js (resize, pause, context lost, dispose)
-- `src/particles/ParticleShaders.ts` — Shaders GLSL (halo velouté, profondeur de champ, battement, ondes)
-- `src/particles/ParticleSystem.ts` — Moteur GPU unifié et transitions spiralées sans coupure
-- `src/effects/Fireworks.ts` — Physique 3D des feux d'artifice et flashes lumineux
-- `src/effects/RoseGenerator.ts` — Générateur paramétrique 3D de la rose
-- `src/effects/HeartGenerator.ts` — Générateur volumétrique 3D du cœur (particules uniquement)
-- `src/effects/AmbientEffects.ts` — Champ d'étoiles profond en parallaxe
-- `src/effects/BloomEffect.ts` — Passe `UnrealBloomPass` adaptative
-- `src/interactions/PointerController.ts` — Souris et tactile (rotation 3D, parallaxe, ondes lumineuses)
-- `src/ui/` — Interface minimale (`IntroOverlay`, `NarrativeOverlay`, `AudioToggle`)
+- **Narration & messages** : `src/config/narrative.config.ts`
+- **Durées, palette & audio** : `src/config/experience.config.ts`
+- **Profils de qualité GPU/mobile** : `src/config/quality.config.ts`
+- **Scènes 3D modulaires** : `src/scenes/` (`TicketScene.ts`, `RollerCoasterScene.ts`, `FerrisWheelScene.ts`, `ConstellationScene.ts`, `WalkScene.ts`, `DinnerScene.ts`, `CinemaScene.ts`, `HandsScene.ts`, `ButterflyScene.ts`, `InfinityScene.ts`, `AirplaneScene.ts`) + `src/effects/` (`RoseGenerator.ts`, `HeartGenerator.ts`, `Fireworks.ts`)

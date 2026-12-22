@@ -1,23 +1,23 @@
-import { type ExperiencePhase, experienceConfig } from '../config/experience.config';
+import { type ExperiencePhase, SEQUENCE_ORDER } from '../config/experience.config';
 
-export type PhaseChangeListener = (next: ExperiencePhase, prev: ExperiencePhase) => void;
-
-const AUTO_SEQUENCE: ReadonlyArray<{
+export interface StateSnapshot {
   phase: ExperiencePhase;
-  durationKey: keyof typeof experienceConfig.timings;
-}> = [
-  { phase: 'INTRO', durationKey: 'introDuration' },
-  { phase: 'FIREWORKS', durationKey: 'fireworksDuration' },
-  { phase: 'GATHERING', durationKey: 'gatheringDuration' },
-  { phase: 'ROSE', durationKey: 'roseHoldDuration' },
-  { phase: 'TRANSITION', durationKey: 'transitionDuration' },
-  { phase: 'HEART', durationKey: 'heartHoldDuration' },
-];
+  messageComplete: boolean;
+  canAdvance: boolean;
+}
 
+export type PhaseChangeListener = (next: StateSnapshot, prev: ExperiencePhase) => void;
+
+/**
+ * Machine à états à navigation strictement manuelle.
+ * Aucun timer, compteur ou délai ne fait avancer automatiquement une scène :
+ * seule l'action explicite de l'utilisateur sur « Continuer » appelle `advance()`.
+ */
 export class StateMachine {
   private _phase: ExperiencePhase = 'IDLE';
   private _phaseElapsed = 0;
   private _totalElapsed = 0;
+  private _messageComplete = false;
   private _listeners = new Set<PhaseChangeListener>();
 
   get phase(): ExperiencePhase {
@@ -32,11 +32,36 @@ export class StateMachine {
     return this._totalElapsed;
   }
 
-  /** Progression normalisée [0..1] pour la phase en cours */
-  get phaseProgress(): number {
-    const duration = this.getPhaseDuration(this._phase);
-    if (duration <= 0) return 1;
-    return Math.min(1, Math.max(0, this._phaseElapsed / duration));
+  get messageComplete(): boolean {
+    return this._messageComplete;
+  }
+
+  get canAdvance(): boolean {
+    if (this._phase === 'IDLE' || this._phase === 'HEART') return false;
+    return this._messageComplete;
+  }
+
+  get isLastScene(): boolean {
+    return this._phase === 'HEART';
+  }
+
+  get sceneIndex(): number {
+    if (this._phase === 'IDLE') return -1;
+    return SEQUENCE_ORDER.indexOf(this._phase);
+  }
+
+  get storyProgress(): number {
+    const idx = this.sceneIndex;
+    if (idx < 0) return 0;
+    return Math.min(1, (idx + 1) / SEQUENCE_ORDER.length);
+  }
+
+  get snapshot(): StateSnapshot {
+    return {
+      phase: this._phase,
+      messageComplete: this._messageComplete,
+      canAdvance: this.canAdvance,
+    };
   }
 
   subscribe(listener: PhaseChangeListener): () => void {
@@ -44,6 +69,13 @@ export class StateMachine {
     return () => {
       this._listeners.delete(listener);
     };
+  }
+
+  private emit(prev: ExperiencePhase): void {
+    const snap = this.snapshot;
+    for (const listener of this._listeners) {
+      listener(snap, prev);
+    }
   }
 
   start(): void {
@@ -56,57 +88,39 @@ export class StateMachine {
     this.setPhase('INTRO');
   }
 
+  /** Signale que le message de la scène courante est entièrement révélé */
+  markMessageComplete(): void {
+    if (this._messageComplete || this._phase === 'IDLE') return;
+    this._messageComplete = true;
+    this.emit(this._phase);
+  }
+
+  /**
+   * Avance vers la scène suivante uniquement suite à une action explicite
+   * de l'utilisateur sur « Continuer » lorsque la navigation est autorisée.
+   */
+  advance(): boolean {
+    if (!this.canAdvance) return false;
+    const idx = this.sceneIndex;
+    if (idx >= 0 && idx < SEQUENCE_ORDER.length - 1) {
+      this.setPhase(SEQUENCE_ORDER[idx + 1]);
+      return true;
+    }
+    return false;
+  }
+
   setPhase(next: ExperiencePhase): void {
-    if (next === this._phase && this._phaseElapsed > 0) return;
     const prev = this._phase;
     this._phase = next;
     this._phaseElapsed = 0;
-    for (const listener of this._listeners) {
-      listener(next, prev);
-    }
+    this._messageComplete = false;
+    this.emit(prev);
   }
 
   update(dt: number): void {
-    if (this._phase === 'IDLE') {
-      this._phaseElapsed += dt;
-      return;
-    }
-
-    this._totalElapsed += dt;
     this._phaseElapsed += dt;
-
-    if (this._phase === 'MESSAGE') {
-      return;
-    }
-
-    const duration = this.getPhaseDuration(this._phase);
-    if (duration > 0 && this._phaseElapsed >= duration) {
-      const idx = AUTO_SEQUENCE.findIndex((s) => s.phase === this._phase);
-      if (idx >= 0 && idx < AUTO_SEQUENCE.length - 1) {
-        this.setPhase(AUTO_SEQUENCE[idx + 1].phase);
-      } else {
-        this.setPhase('MESSAGE');
-      }
-    }
-  }
-
-  private getPhaseDuration(phase: ExperiencePhase): number {
-    const t = experienceConfig.timings;
-    switch (phase) {
-      case 'INTRO':
-        return t.introDuration;
-      case 'FIREWORKS':
-        return t.fireworksDuration;
-      case 'GATHERING':
-        return t.gatheringDuration;
-      case 'ROSE':
-        return t.roseHoldDuration;
-      case 'TRANSITION':
-        return t.transitionDuration;
-      case 'HEART':
-        return t.heartHoldDuration;
-      default:
-        return 0;
+    if (this._phase !== 'IDLE') {
+      this._totalElapsed += dt;
     }
   }
 }

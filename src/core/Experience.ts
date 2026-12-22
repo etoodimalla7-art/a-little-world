@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { experienceConfig, type ExperiencePhase } from '../config/experience.config';
 import { detectQualityProfile, detectSoftwareGl, type QualityProfile } from '../config/quality.config';
-import { StateMachine } from './StateMachine';
+import { StateMachine, type StateSnapshot } from './StateMachine';
 import { CameraController } from './CameraController';
 import { AudioController } from './AudioController';
 import { AmbientEffects } from '../effects/AmbientEffects';
@@ -10,7 +10,7 @@ import { ParticleSystem } from '../particles/ParticleSystem';
 import { PointerController } from '../interactions/PointerController';
 
 export interface ExperienceCallbacks {
-  onPhaseChange: (phase: ExperiencePhase) => void;
+  onStateChange: (state: StateSnapshot) => void;
   onFirstInteract: () => void;
   onWebglError: () => void;
 }
@@ -126,10 +126,13 @@ export class Experience {
       },
     );
 
-    this.stateMachine.subscribe((next) => {
-      this.particles.onPhaseEnter(next);
-      this.callbacks.onPhaseChange(next);
-      this.adjustBloomForPhase(next);
+    this.stateMachine.subscribe((snap, prev) => {
+      if (snap.phase !== prev) {
+        this.cameraController.resetOrbit();
+        this.particles.onPhaseEnter(snap.phase);
+        this.adjustBloomForPhase(snap.phase);
+      }
+      this.callbacks.onStateChange(snap);
     });
 
     this.boundResize = this.handleResize.bind(this);
@@ -155,6 +158,14 @@ export class Experience {
     this.stateMachine.start();
   }
 
+  advance(): boolean {
+    return this.stateMachine.advance();
+  }
+
+  markMessageComplete(): void {
+    this.stateMachine.markMessageComplete();
+  }
+
   replay(): void {
     this.audio.unlockAndPlay();
     this.cameraController.resetOrbit();
@@ -171,21 +182,16 @@ export class Experience {
       case 'FIREWORKS':
         this.bloom.setStrength(this.profile.bloomStrength * 1.15);
         break;
-      case 'GATHERING':
+      case 'CONSTELLATION':
+      case 'HANDS':
+      case 'INFINITY':
         this.bloom.setStrength(this.profile.bloomStrength * 1.05);
         break;
-      case 'ROSE':
-        this.bloom.setStrength(this.profile.bloomStrength * 0.96);
-        break;
-      case 'TRANSITION':
-        this.bloom.setStrength(this.profile.bloomStrength * 1.08);
-        break;
       case 'HEART':
-      case 'MESSAGE':
-        this.bloom.setStrength(this.profile.bloomStrength * 0.92);
+        this.bloom.setStrength(this.profile.bloomStrength * 0.94);
         break;
       default:
-        this.bloom.setStrength(this.profile.bloomStrength * 0.85);
+        this.bloom.setStrength(this.profile.bloomStrength * 0.98);
     }
   }
 
@@ -239,6 +245,10 @@ export class Experience {
     }
   }
 
+  private handsRippleOrigin = new THREE.Vector3(0, 0.35, 0.04);
+  private handsRippleAge = 10;
+  private handsRippleStrength = 0;
+
   private tick(now: number): void {
     if (this.isDisposed) return;
 
@@ -260,12 +270,18 @@ export class Experience {
         dt,
         phase,
         this.stateMachine.phaseElapsed,
-        this.stateMachine.phaseProgress,
         totalElapsed,
         this.pointer.isDragging,
       );
 
       const focusDist = this.cameraController.camera.position.length();
+
+      if (this.handsRippleStrength > 0) {
+        this.handsRippleAge += dt;
+        this.handsRippleStrength = Math.max(0, this.handsRippleStrength - dt * 0.38);
+      }
+
+      const useHandsRipple = this.handsRippleStrength > this.pointer.rippleIntensity;
 
       this.ambient.update(totalElapsed, dt);
       this.particles.update(
@@ -273,15 +289,18 @@ export class Experience {
         totalElapsed,
         phase,
         this.stateMachine.phaseElapsed,
-        this.stateMachine.phaseProgress,
         this.cameraController.getYawOffset(),
         this.cameraController.getPitchOffset(),
         this.pointer.worldPoint,
         this.pointer.isActive,
-        this.pointer.rippleOrigin,
-        this.pointer.rippleProgress,
-        this.pointer.rippleIntensity,
+        useHandsRipple ? this.handsRippleOrigin : this.pointer.rippleOrigin,
+        useHandsRipple ? this.handsRippleAge : this.pointer.rippleProgress,
+        useHandsRipple ? this.handsRippleStrength : this.pointer.rippleIntensity,
         focusDist,
+        () => {
+          this.handsRippleAge = 0;
+          this.handsRippleStrength = 1.0;
+        },
       );
 
       this.bloom.render(this.renderer, this.scene, this.cameraController.camera);
