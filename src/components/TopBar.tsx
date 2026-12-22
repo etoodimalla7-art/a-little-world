@@ -14,7 +14,7 @@ interface TopBarProps {
 const SCENE_LABELS = [
   'Bon...',
   'Accusations',
-  'À faire ensemble',
+  'Nos aventures',
   'Sérieusement',
   'Dernier truc',
   'Ton avis',

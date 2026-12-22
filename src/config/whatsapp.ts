@@ -11,7 +11,7 @@
  * - Maroc : '212612345678'
  */
 export const WHATSAPP_CONFIG = {
-  phoneNumber: '33600000000',
+  phoneNumber: '237683771808',
   defaultEmptyReaction: "j'avoue que j'ai souri devant mon écran",
 } as const;
 
